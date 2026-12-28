@@ -1,44 +1,80 @@
-const CACHE_NAME = 'sensus-barak-v2';
-const CORE_ASSETS = [
+/**
+ * Service Worker - Stok Opname KP5 (Network-First + Auto Update)
+ * Selalu mengambil versi terbaru dari GitHub Pages saat online,
+ * dan menyediakan cache offline sebagai cadangan.
+ */
+const CACHE_NAME = 'stock-opname-kp5-cache-v1';
+const APP_SHELL = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
-  './config.js',
-  './manifest.webmanifest',
-  './icon.svg',
-  './logo.png'
+  './manifest.json',
+  './version.json',
+  './css/styles.css',
+  './js/config.js',
+  './js/api.js',
+  './js/app.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS))
-  );
+self.addEventListener('install', function (event) {
   self.skipWaiting();
-});
-
-self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
+    caches.open(CACHE_NAME).then(function (cache) {
+      return cache.addAll(APP_SHELL).catch(function () {
+        // Abaikan jika ada aset opsional gagal saat install
+      });
+    })
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(
+        keys.map(function (key) {
+          if (key !== CACHE_NAME) {
+            return caches.delete(key);
+          }
+        })
+      );
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
 
-  // Network-first agar pembaruan GitHub Pages selalu langsung masuk
+self.addEventListener('fetch', function (event) {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // Jangan pernah cache request ke Google Apps Script / domain eksternal
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Untuk cek versi, selalu bypass cache
+  if (url.pathname.endsWith('version.json') || req.cache === 'no-store') {
+    event.respondWith(fetch(req));
+    return;
+  }
+
+  // Strategi Network-First: selalu ambil versi terbaru dari server jika online
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        return response;
+    fetch(req, { cache: 'no-cache' })
+      .then(function (networkRes) {
+        if (networkRes && networkRes.status === 200) {
+          const clone = networkRes.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(req, clone);
+          });
+        }
+        return networkRes;
       })
-      .catch(() => caches.match(event.request))
+      .catch(function () {
+        return caches.match(req);
+      })
   );
 });

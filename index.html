@@ -1,541 +1,911 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#173b70">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Sensus Barak">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
-  <title>Sensus Barak Karyawan</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0A3D82" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Stok Opname KP5</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://bsfvkdlwefwdqptjadyp.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css?v=1.4.0" />
+  <!-- SheetJS untuk Ekspor Excel (.xlsx) asli -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-  <!-- SPLASH / WELCOME SCREEN -->
-  <section id="splashScreen" class="splash-screen">
-    <div class="splash-card">
-      <div class="splash-top">
-        <div class="logo-badge logo-badge-img">
-          <img src="logo.png" alt="Logo PT Sajang Heulang (KP3)">
-        </div>
-        <h1>Sensus Barak<br>Karyawan</h1>
-        <p>Pendataan unit barak secara cepat, akurat dan terpercaya</p>
-      </div>
+  <div class="app-viewport">
+    <div class="app-shell" id="app-shell">
 
-      <div class="splash-illustration" aria-hidden="true">
-        <svg viewBox="0 0 320 190" fill="none">
-          <rect x="0" y="138" width="320" height="52" rx="18" fill="#DBEAFE"/>
-          <path d="M125 65L205 38L298 60V145H125V65Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
-          <path d="M118 66L205 34L306 58L298 68L205 46L124 74L118 66Z" fill="#B45309"/>
-          <rect x="145" y="84" width="24" height="32" rx="3" fill="#BAE6FD" stroke="#64748B" stroke-width="1.5"/>
-          <rect x="182" y="84" width="24" height="32" rx="3" fill="#BAE6FD" stroke="#64748B" stroke-width="1.5"/>
-          <rect x="219" y="84" width="24" height="32" rx="3" fill="#BAE6FD" stroke="#64748B" stroke-width="1.5"/>
-          <rect x="256" y="84" width="24" height="32" rx="3" fill="#BAE6FD" stroke="#64748B" stroke-width="1.5"/>
-          <!-- Petugas -->
-          <circle cx="88" cy="72" r="18" fill="#FDBA74"/>
-          <path d="M70 67C72 55 82 49 95 51C103 52 108 58 109 64L70 67Z" fill="#1E3A8A"/>
-          <path d="M104 63H118" stroke="#1E3A8A" stroke-width="4" stroke-linecap="round"/>
-          <path d="M56 150C58 110 72 95 88 95C105 95 118 110 120 150H56Z" fill="#1D4ED8"/>
-          <rect x="67" y="114" width="42" height="22" rx="5" fill="#1E3A8A"/>
-          <text x="88" y="124" text-anchor="middle" fill="#FFFFFF" font-size="6.5" font-weight="800">PETUGAS</text>
-          <text x="88" y="132" text-anchor="middle" fill="#FFFFFF" font-size="6.5" font-weight="800">SENSUS</text>
-          <!-- Clipboard -->
-          <rect x="115" y="96" width="46" height="58" rx="6" fill="#334155"/>
-          <rect x="119" y="102" width="38" height="48" rx="3" fill="#FFFFFF"/>
-          <rect x="124" y="108" width="9" height="9" rx="2" fill="#2563EB"/>
-          <rect x="136" y="110" width="16" height="4" rx="2" fill="#CBD5E1"/>
-          <rect x="124" y="122" width="9" height="9" rx="2" fill="#10B981"/>
-          <rect x="136" y="124" width="16" height="4" rx="2" fill="#CBD5E1"/>
-          <rect x="124" y="136" width="9" height="9" rx="2" fill="#2563EB"/>
-          <rect x="136" y="138" width="16" height="4" rx="2" fill="#CBD5E1"/>
-        </svg>
-      </div>
-
-      <div class="splash-actions">
-        <button id="enterAppBtn" class="btn btn-primary btn-lg btn-full">
-          <span>Masuk</span>
-          <span aria-hidden="true">→</span>
-        </button>
-        <button id="installAppBtn" class="btn btn-soft btn-full hidden" style="margin-top:10px">
-          Install Aplikasi ke Perangkat
-        </button>
-        <p class="splash-org">Dinas Pengelolaan Aset &amp; SDM</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- PILIH DIVISI SCREEN -->
-  <section id="divisionScreen" class="splash-screen hidden">
-    <div class="splash-card division-card-wrap">
-      <div class="logo-badge logo-badge-img">
-        <img src="logo.png" alt="Logo PT Sajang Heulang (KP3)">
-      </div>
-      <h2 class="division-title">Pilih Divisi Sensus</h2>
-      <p class="division-sub">Data yang ditampilkan dan disimpan akan mengikuti Divisi yang Anda pilih.</p>
-
-      <div class="division-list">
-        <button class="division-option" onclick="selectDivision('1')">
-          <div class="div-badge">1</div>
-          <div class="div-meta">
-            <strong>Divisi 1</strong>
-          </div>
-          <span class="chevron">→</span>
-        </button>
-
-        <button class="division-option" onclick="selectDivision('2')">
-          <div class="div-badge">2</div>
-          <div class="div-meta">
-            <strong>Divisi 2</strong>
-          </div>
-          <span class="chevron">→</span>
-        </button>
-
-        <button class="division-option" onclick="selectDivision('3')">
-          <div class="div-badge">3</div>
-          <div class="div-meta">
-            <strong>Divisi 3</strong>
-          </div>
-          <span class="chevron">→</span>
-        </button>
-      </div>
-
-      <button class="btn btn-ghost btn-full" style="margin-top:14px" onclick="backToSplash()">← Kembali</button>
-    </div>
-  </section>
-
-  <!-- MAIN APPLICATION SHELL -->
-  <div id="appShell" class="app-shell hidden">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark brand-mark-logo">
-          <img src="logo.png" alt="Logo">
-        </div>
-        <div>
-          <strong>Sensus Barak</strong>
-          <small>PT Sajang Heulang (KP3)</small>
-        </div>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-label">MENU UTAMA</div>
-        <nav class="side-nav" id="sideNav">
-          <span class="nav-morph-pill" id="sideMorphPill" aria-hidden="true"></span>
-          <button class="nav-item active" data-page="dashboard">
-            <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-            <span>Beranda</span>
-          </button>
-          <button class="nav-item" data-page="units">
-            <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>
-            <span>Unit Barak</span>
-          </button>
-          <button class="nav-item" data-page="form">
-            <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            <span>Input Sensus</span>
-          </button>
-          <button class="nav-item" data-page="export">
-            <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
-            <span>Laporan</span>
-          </button>
-          <button class="nav-item" data-page="profile">
-            <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-            <span>Profil</span>
-          </button>
-        </nav>
-      </div>
-
-      <div class="side-status" id="sideSyncBox">
-        <span class="dot" id="syncDot"></span>
-        <div>
-          <strong id="syncTitle">Menghubungkan...</strong>
-          <small id="syncSubtitle">Sinkronisasi Data</small>
-        </div>
-      </div>
-    </aside>
-
-    <main class="main-content">
-      <!-- TOP BAR -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button id="backBtn" class="icon-btn hidden" aria-label="Kembali">←</button>
-          <div>
-            <div class="eyebrow" id="headerGreeting">Selamat Pagi,</div>
-            <h1 id="headerTitle">Budi Santoso 👋</h1>
-            <small class="header-sub" id="headerSub">Petugas Sensus Barak</small>
-          </div>
-        </div>
-        <div class="topbar-actions">
-          <button id="divisionBadge" class="division-pill" onclick="openDivisionPicker()" title="Ganti Divisi">Divisi 2</button>
-          <button class="avatar-btn" data-page="profile" title="Profil & Pengaturan">
-            <span id="officerInitials">BS</span>
-          </button>
-        </div>
-      </header>
-
-      <!-- PAGE: BERANDA -->
-      <section id="page-dashboard" class="page active">
-        <div class="section-label">Ringkasan Data</div>
-        <div class="stats-grid">
-          <div class="stat-card" onclick="filterUnitsAndGo('')">
-            <div class="stat-icon blue">
-              <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-            </div>
-            <div class="stat-meta">
-              <small>Total Rumah</small>
-              <strong id="totalCount">0</strong>
+      <!-- =========================================================
+           SCREEN 1: HALAMAN PEMBUKA + TOMBOL MASUK
+           ========================================================= -->
+      <section class="screen active" id="screen-welcome" data-screen="welcome">
+        <div class="splash-bg-warehouse" aria-hidden="true"></div>
+        <div class="welcome-scroll">
+          <div class="login-header">
+            <div class="brand-logo-wrap brand-logo-lg" id="welcome-logo"></div>
+            <h1 class="brand-title">Stok Opname</h1>
+            <p class="brand-subtitle">Gudang KP5</p>
+            <p class="brand-tagline">Akurat, Cepat dan Efisien</p>
+            <div class="tagline-swoosh" aria-hidden="true">
+              <svg viewBox="0 0 220 18" fill="none">
+                <path d="M8 12C64 3 145 2 212 9" stroke="#F5B731" stroke-width="4.5" stroke-linecap="round"/>
+              </svg>
             </div>
           </div>
-          <div class="stat-card" onclick="filterUnitsAndGo('Ada')">
-            <div class="stat-icon green">
-              <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-            </div>
-            <div class="stat-meta">
-              <small>Ada</small>
-              <strong id="adaCount">0</strong>
-            </div>
-          </div>
-          <div class="stat-card" onclick="filterUnitsAndGo('Kosong')">
-            <div class="stat-icon slate">
-              <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>
-            </div>
-            <div class="stat-meta">
-              <small>Kosong</small>
-              <strong id="kosongCount">0</strong>
-            </div>
-          </div>
-          <div class="stat-card" onclick="filterUnitsAndGo('Rusak')">
-            <div class="stat-icon red">
-              <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-            </div>
-            <div class="stat-meta">
-              <small>Rusak</small>
-              <strong id="rusakCount">0</strong>
+
+          <div class="welcome-cta-wrap">
+            <button type="button" class="btn-morph-enter" id="btn-masuk-app">
+              <span class="morph-bg" aria-hidden="true"></span>
+              <span class="morph-content">
+                <span class="morph-label">Masuk</span>
+                <span class="morph-arrow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+
+            <!-- Animasi Motor Berkendara + Asap Knalpot -->
+            <div class="moto-stage hidden" id="moto-stage" aria-hidden="true">
+              <div class="moto-road"></div>
+              <div class="moto-rider" id="moto-rider">
+                <div class="smoke-trail">
+                  <span class="smoke-puff s1"></span>
+                  <span class="smoke-puff s2"></span>
+                  <span class="smoke-puff s3"></span>
+                  <span class="smoke-puff s4"></span>
+                </div>
+                <svg class="moto-svg" viewBox="0 0 120 74" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <g class="wheel-spin-back">
+                    <circle cx="28" cy="56" r="13" fill="#1E293B"/>
+                    <circle cx="28" cy="56" r="7" fill="#CBD5E1"/>
+                    <circle cx="28" cy="56" r="2.5" fill="#0F172A"/>
+                    <line x1="28" y1="49" x2="28" y2="63" stroke="#64748B" stroke-width="1.5"/>
+                    <line x1="21" y1="56" x2="35" y2="56" stroke="#64748B" stroke-width="1.5"/>
+                  </g>
+                  <g class="wheel-spin-front">
+                    <circle cx="94" cy="56" r="13" fill="#1E293B"/>
+                    <circle cx="94" cy="56" r="7" fill="#CBD5E1"/>
+                    <circle cx="94" cy="56" r="2.5" fill="#0F172A"/>
+                    <line x1="94" y1="49" x2="94" y2="63" stroke="#64748B" stroke-width="1.5"/>
+                    <line x1="87" y1="56" x2="101" y2="56" stroke="#64748B" stroke-width="1.5"/>
+                  </g>
+                  <path d="M12 52L30 49V54L12 56Z" fill="#64748B"/>
+                  <rect x="18" y="25" width="22" height="17" rx="3" fill="#F5B731" stroke="#D97706" stroke-width="1.5"/>
+                  <path d="M26 25H32V31L29 29.5L26 31V25Z" fill="#B45309"/>
+                  <path d="M25 46C34 38 48 38 58 43L76 34L86 38L94 55H84L76 44L60 54H32L25 46Z" fill="#1D6FE2"/>
+                  <path d="M72 22L82 36L95 55" stroke="#0A3D82" stroke-width="4" stroke-linecap="round"/>
+                  <rect x="70" y="20" width="11" height="4" rx="2" fill="#0F172A"/>
+                  <ellipse cx="89" cy="36" rx="4" ry="3" fill="#FEF08A"/>
+                  <path d="M44 41L50 26L63 26L60 43Z" fill="#0A3D82"/>
+                  <path d="M56 28L71 25" stroke="#1E3A8A" stroke-width="4.5" stroke-linecap="round"/>
+                  <circle cx="55" cy="16" r="8" fill="#093572"/>
+                  <path d="M57 12C61 12 63 14 63 17H56V12H57Z" fill="#93C5FD"/>
+                </svg>
+              </div>
             </div>
           </div>
         </div>
 
-        <button class="pending-banner" onclick="filterUnitsAndGo('BELUM_LENGKAP')">
-          <div class="pending-left">
-            <div class="pending-icon">
-              <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-            </div>
-            <div>
-              <small>Checklist Belum Selesai</small>
-              <strong id="pendingCount">0 Unit</strong>
-            </div>
-          </div>
-          <span class="chevron">›</span>
-        </button>
-
-        <button class="btn btn-primary btn-full cta-input" onclick="startNewCensus()">
-          ＋ Input Sensus
-        </button>
-
-        <div class="card" style="margin-top:20px">
-          <div class="card-head">
-            <div>
-              <h3>Aktivitas Sensus Terbaru</h3>
-              <p>Unit yang terakhir diperbarui</p>
-            </div>
-            <button class="btn btn-soft btn-sm" onclick="go('units')">Lihat Semua</button>
-          </div>
-          <div id="recentList" class="unit-list-compact">
-            <div class="empty-state">Memuat data sensus...</div>
-          </div>
+        <div class="bottom-forklift-bg welcome-forklift-layer" id="welcome-forklift-bg" aria-hidden="true"></div>
+        <div class="splash-wave" aria-hidden="true">
+          <svg viewBox="0 0 430 130" preserveAspectRatio="none">
+            <path d="M0,78 C120,42 290,92 430,22 L430,130 L0,130 Z" fill="#F5B731"/>
+            <path d="M0,92 C140,122 285,36 430,68 L430,130 L0,130 Z" fill="#093877"/>
+          </svg>
         </div>
       </section>
 
-      <!-- PAGE: DAFTAR UNIT BARAK -->
-      <section id="page-units" class="page">
-        <div class="search-row">
-          <div class="search-box">
-            <span class="search-ico">
-              <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <!-- =========================================================
+           SCREEN 3: HOME / DASHBOARD OPERATOR
+           ========================================================= -->
+      <section class="screen" id="screen-home" data-screen="home">
+        <header class="app-bar">
+          <div class="app-bar-spacer"></div>
+          <h2 class="app-bar-title">Stok Opname KP5</h2>
+          <div class="app-bar-spacer"></div>
+        </header>
+
+        <div class="screen-body home-body has-bottom-nav">
+          <!-- Greeting Card -->
+          <div class="greeting-card">
+            <div class="avatar-circle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+            </div>
+            <div class="greeting-text">
+              <h3 id="home-greeting-name">Hallo, Operator</h3>
+              <p id="home-greeting-sub">Selamat bekerja!</p>
+            </div>
+          </div>
+
+          <!-- Hero CTA Button -->
+          <button type="button" class="hero-action-card" id="btn-mulai-opname">
+            <div class="hero-action-icon">
+              <svg viewBox="0 0 36 36" fill="none">
+                <path d="M5 10V7a2 2 0 0 1 2-2h3M26 5h3a2 2 0 0 1 2 2v3M31 26v3a2 2 0 0 1-2 2h-3M10 31H7a2 2 0 0 1-2-2v-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M11 12v12M15 12v12M19 12v12M23 12v12M26 12v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="hero-action-label">
+              <span class="hero-label-top">Mulai</span>
+              <span class="hero-label-main">Stok Opname</span>
+            </div>
+            <span class="hero-action-chevron">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
             </span>
-            <input id="searchInput" type="search" placeholder="Cari nomor pintu atau nama..." oninput="renderUnits()">
-          </div>
-          <button class="icon-btn" onclick="startNewCensus()" title="Tambah Unit Baru">＋</button>
-        </div>
+          </button>
 
-        <div class="filter-pills" id="filterPills">
-          <button class="chip active" data-filter="">Semua</button>
-          <button class="chip" data-filter="Ada">Ada</button>
-          <button class="chip" data-filter="Kosong">Kosong</button>
-          <button class="chip" data-filter="Rusak">Rusak</button>
-          <button class="chip" data-filter="BELUM_LENGKAP">Belum Lengkap</button>
-        </div>
-
-        <div id="unitList" class="unit-cards"></div>
-      </section>
-
-      <!-- PAGE: INPUT SENSUS (4-STEP WIZARD) -->
-      <section id="page-form" class="page">
-        <div class="wizard-steps">
-          <button class="step-pill active" data-step="1" onclick="goStep(1)"><span>1</span>Data Unit</button>
-          <button class="step-pill" data-step="2" onclick="goStep(2)"><span>2</span>Checklist</button>
-          <button class="step-pill" data-step="3" onclick="goStep(3)"><span>3</span>Foto</button>
-          <button class="step-pill" data-step="4" onclick="goStep(4)"><span>4</span>Ringkasan</button>
-        </div>
-
-        <!-- STEP 1: INPUT DATA SENSUS -->
-        <div id="step-1" class="wizard-pane active">
-          <div class="card form-card">
-            <div class="form-hero">
-              <div class="mini-badge">🏠</div>
-              <h2>Input Data Sensus</h2>
-              <p>Lengkapi data unit barak berikut</p>
-            </div>
-
-            <div class="field">
-              <label for="houseNo">Nomor Rumah / Pintu *</label>
-              <div class="input-icon" id="houseNoWrap">
-                <span>🏠</span>
-                <input id="houseNo" type="text" placeholder="Contoh: A01" autocapitalize="characters" style="text-transform: uppercase;">
+          <!-- 2x2 Menu Grid -->
+          <div class="menu-grid">
+            <button type="button" class="menu-tile" data-nav="hasil">
+              <div class="menu-tile-icon">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <path d="M8 4h11l6 6v17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#1D6FE2"/>
+                  <path d="M19 4l6 6h-5a1 1 0 0 1-1-1V4z" fill="#93C5FD"/>
+                  <rect x="10" y="13" width="11" height="2.2" rx="1" fill="#fff"/>
+                  <rect x="10" y="18" width="11" height="2.2" rx="1" fill="#fff"/>
+                  <rect x="10" y="23" width="7" height="2.2" rx="1" fill="#fff"/>
+                </svg>
               </div>
-              <small id="houseNoError" class="field-error hidden"></small>
-            </div>
+              <span>Report</span>
+            </button>
 
-            <div class="field">
-              <label for="occupant">Nama Penghuni</label>
-              <div class="input-icon">
-                <span>👤</span>
-                <input id="occupant" type="text" placeholder="Masukkan nama penghuni" autocapitalize="characters" style="text-transform: uppercase;">
+            <button type="button" class="menu-tile" data-nav="cari-barang">
+              <div class="menu-tile-icon">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <rect x="5" y="7" width="22" height="18" rx="4" fill="#1D6FE2"/>
+                  <path d="M10 12v8M14 12v8M18 12v8M22 12v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <span>Stok Opname</span>
+            </button>
+
+            <button type="button" class="menu-tile" data-nav="pengaturan">
+              <div class="menu-tile-icon">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <path d="M19.4 4.2l.8 2.4a9.6 9.6 0 0 1 2.2 1.3l2.4-.7 2 3.5-1.8 1.8a9.8 9.8 0 0 1 0 2.6l1.8 1.8-2 3.5-2.4-.7a9.6 9.6 0 0 1-2.2 1.3l-.8 2.4h-4l-.8-2.4a9.6 9.6 0 0 1-2.2-1.3l-2.4.7-2-3.5 1.8-1.8a9.8 9.8 0 0 1 0-2.6L8 10.7l2-3.5 2.4.7a9.6 9.6 0 0 1 2.2-1.3l.8-2.4h4z" fill="#1D6FE2"/>
+                  <circle cx="17.4" cy="13.8" r="3.6" fill="#fff"/>
+                </svg>
+              </div>
+              <span>Pengaturan</span>
+            </button>
+
+            <button type="button" class="menu-tile" data-nav="tentang">
+              <div class="menu-tile-icon">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="11" fill="#1D6FE2"/>
+                  <circle cx="16" cy="10.5" r="1.7" fill="#fff"/>
+                  <rect x="14.5" y="14.5" width="3" height="8.5" rx="1.5" fill="#fff"/>
+                </svg>
+              </div>
+              <span>Tentang</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bottom-forklift-bg home-bg-subtle" id="home-forklift-bg" aria-hidden="true"></div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 4: STEP 1 - CARI BARANG
+           ========================================================= -->
+      <section class="screen" id="screen-cari-barang" data-screen="cari-barang">
+        <header class="app-bar">
+          <button type="button" class="app-bar-btn" data-nav="home" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <h2 class="app-bar-title">Stok Opname KP5</h2>
+          <div class="app-bar-spacer"></div>
+        </header>
+
+        <!-- Stepper -->
+        <div class="stepper-bar">
+          <div class="step-item active">
+            <span class="step-dot">1</span>
+            <span class="step-label">Cari Barang</span>
+          </div>
+          <div class="step-line"></div>
+          <div class="step-item">
+            <span class="step-dot">2</span>
+            <span class="step-label">Input Qty</span>
+          </div>
+          <div class="step-line"></div>
+          <div class="step-item">
+            <span class="step-dot">3</span>
+            <span class="step-label">Selesai</span>
+          </div>
+        </div>
+
+        <!-- Sticky Search Header (Tetap terlihat saat list di-scroll) -->
+        <div class="cari-sticky-header">
+          <div class="search-bar-card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="search-barang-input" placeholder="Cari Kode atau Nama Barang..." autocomplete="off" />
+            <button type="button" class="clear-search-btn hidden" id="clear-search-barang" aria-label="Hapus pencarian">&times;</button>
+          </div>
+
+          <div class="section-header-row sticky-label-row">
+            <h3 class="section-label">Hasil Pencarian</h3>
+            <span class="count-pill" id="items-count-badge">0 Barang</span>
+          </div>
+        </div>
+
+        <div class="screen-body has-sticky-footer cari-list-body">
+          <!-- Items List -->
+          <div class="items-list" id="items-list">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <div class="sticky-footer">
+          <button type="button" class="btn-primary-navy btn-block" id="btn-pilih-barang" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/>
+              <rect x="8" y="8" width="8" height="8" rx="1"/>
+            </svg>
+            <span>Pilih Barang</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 5: STEP 2 - INPUT QTY & FOTO DOKUMENTASI
+           ========================================================= -->
+      <section class="screen" id="screen-input-qty" data-screen="input-qty">
+        <header class="app-bar">
+          <button type="button" class="app-bar-btn" data-nav="cari-barang" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <h2 class="app-bar-title">Stok Opname KP5</h2>
+          <div class="app-bar-spacer"></div>
+        </header>
+
+        <!-- Stepper -->
+        <div class="stepper-bar">
+          <div class="step-item completed">
+            <span class="step-dot">&#10003;</span>
+            <span class="step-label">Cari Barang</span>
+          </div>
+          <div class="step-line active"></div>
+          <div class="step-item active">
+            <span class="step-dot">2</span>
+            <span class="step-label">Input Qty</span>
+          </div>
+          <div class="step-line"></div>
+          <div class="step-item">
+            <span class="step-dot">3</span>
+            <span class="step-label">Selesai</span>
+          </div>
+        </div>
+
+        <form class="screen-body has-sticky-footer" id="input-qty-form" novalidate>
+          <!-- Selected Item Card -->
+          <div class="selected-item-card">
+            <div class="item-thumb-lg" id="selected-item-thumb"></div>
+            <div class="selected-item-info">
+              <p class="selected-item-code" id="selected-item-row-badge">Barang Terpilih</p>
+              <h3 class="selected-item-name" id="selected-item-name">-</h3>
+              <span class="satuan-badge" id="selected-item-satuan">Satuan : -</span>
+            </div>
+          </div>
+
+          <!-- Jumlah Barang Input (Keyboard Angka Saja, Tanpa Stepper) -->
+          <div class="form-field-block">
+            <label for="input-qty-value" class="field-label" id="label-jumlah-barang">Jumlah Barang</label>
+            <div class="qty-input-box">
+              <input
+                type="text"
+                id="input-qty-value"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                autocomplete="off"
+                placeholder="0"
+                required
+              />
+            </div>
+          </div>
+
+          <!-- Keterangan Opsional (Tanpa Scrollbar Up/Down) -->
+          <div class="form-field-block">
+            <label for="input-keterangan" class="field-label">Keterangan (Opsional)</label>
+            <div class="textarea-wrap">
+              <textarea id="input-keterangan" rows="2" placeholder="Catatan tambahan..."></textarea>
+              <span class="textarea-pencil" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <!-- Foto Dokumentasi (Kotak Besar Proporsional, Tanpa Teks Helper) -->
+          <div class="form-field-block">
+            <label class="field-label">Foto Dokumentasi</label>
+
+            <div class="photo-upload-card" id="photo-upload-card">
+              <input type="file" id="input-foto-opname" accept="image/*" capture="environment" class="hidden-file-input" />
+              <input type="file" id="input-foto-galeri" accept="image/*" class="hidden-file-input" />
+
+              <div class="photo-empty-state" id="photo-empty-state">
+                <div class="photo-action-buttons-lg">
+                  <button type="button" class="btn-photo-tile" id="btn-ambil-kamera">
+                    <span class="photo-tile-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                        <circle cx="12" cy="13" r="4"/>
+                      </svg>
+                    </span>
+                    <span class="photo-tile-text">Ambil Foto</span>
+                  </button>
+                  <button type="button" class="btn-photo-tile secondary" id="btn-pilih-galeri">
+                    <span class="photo-tile-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <polyline points="21 15 16 10 5 21"/>
+                      </svg>
+                    </span>
+                    <span class="photo-tile-text">Galeri</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="photo-preview-state hidden" id="photo-preview-state">
+                <img id="photo-preview-img" src="" alt="Preview Foto Dokumentasi" />
+                <div class="photo-preview-meta">
+                  <span class="photo-meta-name" id="photo-meta-name">foto_opname.jpg</span>
+                  <span class="photo-meta-size" id="photo-meta-size">Siap diunggah</span>
+                </div>
+                <button type="button" class="btn-remove-photo" id="btn-hapus-foto" aria-label="Hapus Foto">&times;</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div class="sticky-footer submit-morph-footer">
+          <button type="submit" form="input-qty-form" class="btn-primary-gradient btn-save-morph" id="btn-simpan-data">
+            <span class="save-idle-content">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="8.5 12.5 11 15 16 9.5"/>
+              </svg>
+              <span id="btn-simpan-label">Simpan Data</span>
+            </span>
+            <span class="save-spinner-content" aria-hidden="true">
+              <span class="save-morph-spinner"></span>
+            </span>
+            <span class="save-check-content" aria-hidden="true">
+              <svg viewBox="0 0 36 36" fill="none">
+                <path class="save-check-stroke" d="M9 18.5L15 24.5L27 12" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 6: DATA BERHASIL DISIMPAN (SMOOTH POPUP SHEET)
+           ========================================================= -->
+      <section class="screen" id="screen-saved" data-screen="saved">
+        <div class="saved-backdrop">
+          <div class="saved-smooth-sheet">
+            <div class="saved-pulse-wrap">
+              <span class="pulse-ring ring-1"></span>
+              <span class="pulse-ring ring-2"></span>
+              <div class="saved-check-badge">
+                <svg viewBox="0 0 52 52" fill="none">
+                  <path class="check-path" d="M14 27L22 35L38 18" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </div>
 
-            <div class="field">
-              <label>Status Penghuni *</label>
-              <div class="status-selector">
-                <label class="status-option">
-                  <input type="radio" name="status" value="Ada" checked>
-                  <div class="status-box ada">
-                    <span class="s-ico">🏠</span>
-                    <span>Ada</span>
-                  </div>
-                </label>
-                <label class="status-option">
-                  <input type="radio" name="status" value="Kosong">
-                  <div class="status-box kosong">
-                    <span class="s-ico">🏚️</span>
-                    <span>Kosong</span>
-                  </div>
-                </label>
-                <label class="status-option">
-                  <input type="radio" name="status" value="Rusak">
-                  <div class="status-box rusak">
-                    <span class="s-ico">🔧</span>
-                    <span>Rusak</span>
-                  </div>
-                </label>
+            <h2 class="saved-title">Data Berhasil Disimpan!</h2>
+            <p class="saved-subtitle" id="saved-subtitle">Stock Opname telah tercatat.</p>
+
+            <div class="saved-detail-card">
+              <div class="saved-detail-row">
+                <span class="detail-key">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="16" rx="2"/>
+                    <line x1="8" y1="9" x2="16" y2="9"/>
+                  </svg>
+                  No Urut
+                </span>
+                <span class="detail-colon">:</span>
+                <strong class="detail-val" id="saved-no">1</strong>
+              </div>
+
+              <div class="saved-detail-row hidden" id="saved-kode-row">
+                <span class="detail-key">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/>
+                    <line x1="8" y1="9" x2="8" y2="15"/>
+                    <line x1="12" y1="9" x2="12" y2="15"/>
+                    <line x1="16" y1="9" x2="16" y2="15"/>
+                  </svg>
+                  Kode Barang
+                </span>
+                <span class="detail-colon">:</span>
+                <strong class="detail-val" id="saved-kode">-</strong>
+              </div>
+
+              <div class="saved-detail-row">
+                <span class="detail-key">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  </svg>
+                  Nama Barang
+                </span>
+                <span class="detail-colon">:</span>
+                <strong class="detail-val" id="saved-nama">-</strong>
+              </div>
+
+              <div class="saved-detail-row">
+                <span class="detail-key">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="4" y="4" width="7" height="7" rx="1"/>
+                    <rect x="13" y="4" width="7" height="7" rx="1"/>
+                    <rect x="4" y="13" width="7" height="7" rx="1"/>
+                    <rect x="13" y="13" width="7" height="7" rx="1"/>
+                  </svg>
+                  Jumlah
+                </span>
+                <span class="detail-colon">:</span>
+                <strong class="detail-val" id="saved-qty">-</strong>
+              </div>
+
+              <div class="saved-detail-row">
+                <span class="detail-key">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"/>
+                    <polyline points="12 7 12 12 15 14"/>
+                  </svg>
+                  Waktu
+                </span>
+                <span class="detail-colon">:</span>
+                <strong class="detail-val" id="saved-waktu">-</strong>
+              </div>
+
+              <div class="saved-detail-row hidden" id="saved-foto-row">
+                <span class="detail-key">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                    <polyline points="21 15 16 10 5 21"/>
+                  </svg>
+                  Foto Drive
+                </span>
+                <span class="detail-colon">:</span>
+                <strong class="detail-val" id="saved-foto-link">-</strong>
               </div>
             </div>
 
-            <button class="btn btn-primary btn-lg btn-full" onclick="goStep(2)">Lanjutkan →</button>
-          </div>
-        </div>
+            <div class="saved-actions">
+              <button type="button" class="btn-primary-navy btn-block" data-nav="home">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 3L3 10.5V21h6v-6h6v6h6V10.5L12 3z"/>
+                </svg>
+                <span>Kembali ke Menu</span>
+              </button>
 
-        <!-- STEP 2: CHECKLIST KEAMANAN -->
-        <div id="step-2" class="wizard-pane">
-          <div class="card form-card">
-            <div class="info-banner">
-              <span class="info-shield">🛡️</span>
-              <span>Pastikan kondisi keamanan unit barak sesuai standar</span>
-            </div>
-
-            <div class="checklist-group">
-              <label class="check-item"><input type="checkbox" id="chkSocket"><span>Stop kontak dicabut</span></label>
-              <label class="check-item"><input type="checkbox" id="chkLamp"><span>Kondisi lampu mati</span></label>
-              <label class="check-item"><input type="checkbox" id="chkGas"><span>Kompor gas kondisi mati</span></label>
-              <label class="check-item"><input type="checkbox" id="chkElectronic"><span>Elektronik kondisi mati</span></label>
-              <label class="check-item"><input type="checkbox" id="chkLocked"><span>Rumah terkunci aman</span></label>
-            </div>
-
-            <div class="field" style="margin-top:16px">
-              <label for="notes">Catatan khusus...</label>
-              <textarea id="notes" placeholder="Tulis catatan jika ada temuan khusus..."></textarea>
-            </div>
-
-            <div class="wizard-nav">
-              <button class="btn btn-ghost" onclick="goStep(1)">← Kembali</button>
-              <button class="btn btn-primary btn-lg" onclick="goStep(3)">Simpan Checklist</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- STEP 3: DOKUMENTASI FOTO -->
-        <div id="step-3" class="wizard-pane">
-          <div class="card form-card">
-            <p class="step-sub">Ambil foto langsung dari kamera atau pilih dari galeri (Wajib minimal 1 foto, maks. 5 foto) *</p>
-
-            <div class="photo-actions">
-              <label class="upload-btn-card">
-                <input id="cameraInput" type="file" accept="image/*" capture="environment" onchange="handlePhotos(event)">
-                <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                <strong>Buka Kamera</strong>
-                <small>Foto langsung</small>
-              </label>
-
-              <label id="galleryDropZone" class="upload-btn-card">
-                <input id="galleryInput" type="file" accept="image/*" multiple onchange="handlePhotos(event)">
-                <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                <strong>Pilih Galeri / Drag Foto</strong>
-                <small>Klik atau tarik foto ke sini</small>
-              </label>
-            </div>
-
-            <div class="preview-head">
-              <strong>Preview Foto</strong>
-              <span id="photoCounter">0 / 5 Foto</span>
-            </div>
-            <div id="photoPreviewGrid" class="photo-grid"></div>
-
-            <div class="wizard-nav" style="margin-top:18px">
-              <button class="btn btn-ghost" onclick="goStep(2)">← Kembali</button>
-              <button class="btn btn-primary btn-lg" onclick="goStep(4)">Simpan Foto</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- STEP 4: RINGKASAN & KIRIM -->
-        <div id="step-4" class="wizard-pane">
-          <div class="card form-card">
-            <div id="summaryContent"></div>
-
-            <div class="info-banner muted" style="margin-top:14px">
-              <span class="info-circle">i</span>
-              <span>Pastikan semua data sudah benar sebelum mengirim.</span>
-            </div>
-
-            <div class="wizard-nav" style="margin-top:16px">
-              <button class="btn btn-ghost" onclick="goStep(3)">← Kembali</button>
-              <button id="submitBtn" class="btn btn-primary btn-lg" onclick="submitCensus()">Kirim Data →</button>
+              <div class="saved-secondary-row">
+                <button type="button" class="btn-outline-blue" data-nav="cari-barang">Input Barang Lain</button>
+                <button type="button" class="btn-soft-success" data-nav="selesai">Selesai Opname</button>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- PAGE: LAPORAN & PREVIEW EKSPOR -->
-      <section id="page-export" class="page">
-        <div class="export-actions export-actions-top no-print">
-          <button id="exportPdfBtn" class="btn btn-pdf" onclick="exportPdf()">Export PDF</button>
-          <button class="btn btn-excel" onclick="exportExcel()">Export Excel</button>
+      <!-- =========================================================
+           SCREEN 7: REPORT / HASIL STOCK OPNAME
+           ========================================================= -->
+      <section class="screen" id="screen-hasil" data-screen="hasil">
+        <header class="app-bar">
+          <button type="button" class="app-bar-btn" data-nav="home" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <h2 class="app-bar-title">Hasil Stok Opname KP5</h2>
+          <div class="app-bar-spacer"></div>
+        </header>
+
+        <div class="report-fixed-top">
+          <!-- Print-only Header (Muncul paling atas saat Cetak) -->
+          <div class="print-only-header">
+            <h2>LAPORAN HASIL STOK OPNAME KP5</h2>
+            <p id="print-timestamp"></p>
+          </div>
+
+          <!-- Dual KPI Summary Card -->
+          <div class="kpi-summary-card">
+            <div class="kpi-col">
+              <div class="kpi-icon-wrap" id="kpi-warehouse-icon"></div>
+              <span class="kpi-label">Total Item</span>
+              <strong class="kpi-value" id="hasil-total-item">0 Barang</strong>
+            </div>
+            <div class="kpi-divider"></div>
+            <div class="kpi-col">
+              <div class="kpi-icon-wrap" id="kpi-box-icon"></div>
+              <span class="kpi-label">Total Qty</span>
+              <strong class="kpi-value" id="hasil-total-qty">0 Unit</strong>
+            </div>
+          </div>
+
+          <!-- Action Bar Download & Cetak (Di atas kotak pencarian) -->
+          <div class="report-actions-row top">
+            <button type="button" class="btn-outline-slate" id="btn-download-excel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Download</span>
+            </button>
+
+            <button type="button" class="btn-primary-gradient" id="btn-cetak-hasil">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span>Cetak</span>
+            </button>
+          </div>
+
+          <!-- Search Data (Sticky / Tidak ikut tergeser saat tabel di-scroll) -->
+          <div class="search-bar-card compact">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="search-hasil-input" placeholder="Cari Data..." autocomplete="off" />
+          </div>
         </div>
 
-        <div id="exportReportArea" class="card export-sheet">
-          <div class="card-head no-print">
-            <div>
-              <h3>Preview Ekspor</h3>
-              <p>Data sensus lengkap (urut berdasarkan Nomor Rumah)</p>
-            </div>
-            <span class="badge-count" id="exportTotalBadge">0 Unit</span>
-          </div>
-
-          <!-- HEADER LAPORAN PDF -->
-          <div class="report-header">
-            <img src="logo.png" alt="Logo Perusahaan" class="report-logo">
-            <div class="report-brand">
-              <h2>PT Sajang Heulang (KP3) — <span id="reportDivisionLabel">Divisi 2</span></h2>
-              <p>Sistem Manajemen Pengawasan &amp; Keselamatan Lingkungan</p>
-            </div>
-          </div>
-
-          <!-- STATISTIK PENGECEKAN RUMAH -->
-          <div id="reportStats" class="report-stats"></div>
-
-          <div class="report-table-title">
-            <span>PENDATAAN RUMAH, STATUS PENGHUNI &amp; DOKUMENTASI FOTO:</span>
-            <span id="reportExportDate" class="report-export-date"></span>
-          </div>
-
-          <div id="exportTableWrap" class="table-wrap"></div>
-
-          <!-- TANDA TANGAN PETUGAS -->
-          <div class="report-signature">
-            <div class="sig-box">
-              <div class="sig-label">Petugas Patroli / Pengecek,</div>
-              <div class="sig-space"></div>
-              <div class="sig-name" id="reportOfficerName">Petugas Sensus</div>
-              <div class="sig-caption">( Tanda Tangan &amp; Nama Terang )</div>
-            </div>
+        <div class="report-table-scroll">
+          <!-- Results Table (Hanya isi tabel yang scroll, header tabel tetap menempel) -->
+          <div class="results-table-card">
+            <table class="results-table" id="results-table">
+              <thead>
+                <tr>
+                  <th class="col-no">No</th>
+                  <th class="col-tgl">Tanggal Input</th>
+                  <th class="col-nama">Nama Barang</th>
+                  <th class="col-qty">Qty</th>
+                  <th class="col-input">Input</th>
+                </tr>
+              </thead>
+              <tbody id="results-tbody">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      <!-- PAGE: PROFIL & PENGATURAN -->
-      <section id="page-profile" class="page">
-        <div class="card form-card">
-          <div class="card-head">
-            <div>
-              <h3>Profil Petugas</h3>
-              <p>Identitas petugas yang tampil di beranda</p>
+      <!-- =========================================================
+           SCREEN 8: STOCK OPNAME SELESAI!
+           ========================================================= -->
+      <section class="screen" id="screen-selesai" data-screen="selesai">
+        <div class="selesai-content">
+          <div class="selesai-illustration" id="selesai-illustration"></div>
+          <h2 class="selesai-title">Stock Opname<br/>Selesai!</h2>
+          <p class="selesai-subtitle">Terima kasih telah melakukan<br/>Stock Opname dengan baik.</p>
+
+          <button type="button" class="btn-primary-navy btn-selesai-home" data-nav="home">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3L3 10.5V21h6v-6h6v6h6V10.5L12 3z"/>
+            </svg>
+            <span>Kembali ke Menu</span>
+          </button>
+        </div>
+        <div class="bottom-wave-selesai" aria-hidden="true">
+          <svg viewBox="0 0 430 90" preserveAspectRatio="none">
+            <path d="M0,45 C130,85 290,5 430,45 L430,90 L0,90 Z" fill="#1D6FE2" opacity="0.16"/>
+            <path d="M0,62 C150,25 300,85 430,48 L430,90 L0,90 Z" fill="#093877"/>
+          </svg>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 9: PENGATURAN (HANYA TAMBAH BARANG)
+           ========================================================= -->
+      <section class="screen" id="screen-pengaturan" data-screen="pengaturan">
+        <header class="app-bar">
+          <button type="button" class="app-bar-btn" data-nav="home" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <h2 class="app-bar-title">Pengaturan</h2>
+          <div class="app-bar-spacer"></div>
+        </header>
+
+        <div class="screen-body has-bottom-nav">
+          <!-- Nama User -->
+          <form class="white-card" id="form-user-name">
+            <h4 class="card-section-title">Nama User</h4>
+            <p class="card-helper">Wajib diisi dengan nama asli Anda sebelum mulai input Stock Opname.</p>
+
+            <input type="text" id="setting-user-name" class="std-input" placeholder="Masukkan nama asli Anda..." required />
+
+            <div class="btn-morph-center">
+              <button type="submit" class="btn-primary-navy btn-save-morph compact" id="btn-submit-user-name">
+                <span class="save-idle-content">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                    <polyline points="17 21 17 13 7 13 7 21"/>
+                    <polyline points="7 3 7 8 15 8"/>
+                  </svg>
+                  <span>Simpan Nama</span>
+                </span>
+                <span class="save-spinner-content" aria-hidden="true">
+                  <span class="save-morph-spinner"></span>
+                </span>
+                <span class="save-check-content" aria-hidden="true">
+                  <svg viewBox="0 0 36 36" fill="none">
+                    <path class="save-check-stroke" d="M9 18.5L15 24.5L27 12" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </button>
             </div>
-          </div>
-          <div class="field">
-            <label for="cfgOfficerName">Nama Petugas</label>
-            <input id="cfgOfficerName" type="text" placeholder="Contoh: Budi Santoso">
-          </div>
-          <div class="field">
-            <label for="cfgOfficerRole">Jabatan / Unit</label>
-            <input id="cfgOfficerRole" type="text" placeholder="Contoh: Petugas Sensus Barak">
-          </div>
+          </form>
 
-          <hr class="divider">
+          <!-- Tambah Barang -->
+          <form class="white-card" id="form-add-item">
+            <h4 class="card-section-title">Tambah Barang</h4>
+            <p class="card-helper">Tambahkan item barang baru ke daftar stok gudang KP5.</p>
 
-          <div class="card-head">
-            <div>
-              <h3>Koneksi Server</h3>
-              <p>Konfigurasi URL koneksi aplikasi</p>
+            <label class="field-label-sm" for="add-kode-barang">Kode Barang (Opsional)</label>
+            <input type="text" id="add-kode-barang" class="std-input input-uppercase" autocapitalize="characters" placeholder="Contoh: KP5-001" />
+
+            <label class="field-label-sm" for="add-nama-barang">Nama Barang</label>
+            <input type="text" id="add-nama-barang" class="std-input input-uppercase" autocapitalize="characters" placeholder="Contoh: LAKBAN BENING 48MM" required />
+
+            <label class="field-label-sm" for="add-qty-barang">Qty Stok Awal (Opsional)</label>
+            <input type="text" id="add-qty-barang" class="std-input" inputmode="numeric" pattern="[0-9]*" placeholder="0" />
+
+            <label class="field-label-sm" for="add-satuan-barang">Satuan (Opsional)</label>
+            <input type="text" id="add-satuan-barang" class="std-input" placeholder="Contoh: Pcs / Box / Rim / Roll" />
+
+            <label class="field-label-sm" for="add-link-gambar">Link Gambar (Opsional)</label>
+            <input type="url" id="add-link-gambar" class="std-input" placeholder="https://drive.google.com/..." />
+
+            <div class="btn-morph-center">
+              <button type="submit" class="btn-primary-gradient btn-save-morph compact" id="btn-submit-new-item">
+                <span class="save-idle-content">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="16"/>
+                    <line x1="8" y1="12" x2="16" y2="12"/>
+                  </svg>
+                  <span>Simpan Barang</span>
+                </span>
+                <span class="save-spinner-content" aria-hidden="true">
+                  <span class="save-morph-spinner"></span>
+                </span>
+                <span class="save-check-content" aria-hidden="true">
+                  <svg viewBox="0 0 36 36" fill="none">
+                    <path class="save-check-stroke" d="M9 18.5L15 24.5L27 12" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </button>
             </div>
-          </div>
-          <div class="field">
-            <label for="cfgWebAppUrl">Web App URL (akhiran /exec)</label>
-            <input id="cfgWebAppUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-            <small class="help-text">
-              Script ID: <code>1O-izobDlZhqGvO6mvKm3DbqQEhOWOZbJsqZI5x1bThGzJtOvL07Ow-q4</code>
-            </small>
-          </div>
+          </form>
 
-          <div class="profile-actions">
-            <button id="testConnBtn" class="btn btn-soft" onclick="testConnection()">Tes Koneksi</button>
-            <button id="saveSettingsBtn" class="btn btn-primary" onclick="saveSettings()">Simpan Pengaturan</button>
+          <!-- Reset Hasil Stok Opname (Khusus User yang Diizinkan) -->
+          <div class="white-card reset-danger-card hidden" id="reset-settings-card">
+            <h4 class="card-section-title">Reset Hasil Stok Opname</h4>
+            <p class="card-helper">Bersihkan seluruh riwayat hasil stok opname untuk persiapan stok opname berikutnya.</p>
+            <button type="button" class="btn-danger-solid btn-block" id="btn-open-reset-modal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                <path d="M10 11v6M14 11v6"/>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+              </svg>
+              <span>Reset Semua Hasil Stok Opname</span>
+            </button>
           </div>
         </div>
       </section>
-    </main>
 
-    <!-- MOBILE BOTTOM NAVIGATION -->
-    <nav class="mobile-nav no-print" id="mobileNav">
-      <span class="mobile-morph-pill" id="mobileMorphPill" aria-hidden="true"></span>
-      <button class="nav-item active" data-page="dashboard">
-        <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-        <span>Beranda</span>
-      </button>
-      <button class="nav-item" data-page="units">
-        <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>
-        <span>Unit</span>
-      </button>
-      <button class="nav-item" data-page="export">
-        <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
-        <span>Laporan</span>
-      </button>
-      <button class="nav-item" data-page="profile">
-        <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-        <span>Profil</span>
-      </button>
-    </nav>
+      <!-- =========================================================
+           SCREEN 10: TENTANG APLIKASI
+           ========================================================= -->
+      <section class="screen" id="screen-tentang" data-screen="tentang">
+        <header class="app-bar">
+          <button type="button" class="app-bar-btn" data-nav="home" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <h2 class="app-bar-title">Tentang Aplikasi</h2>
+          <div class="app-bar-spacer"></div>
+        </header>
+
+        <div class="screen-body has-bottom-nav">
+          <div class="white-card center-card">
+            <div class="brand-logo-wrap brand-logo-md" id="tentang-logo"></div>
+            <h3 class="about-title">Stok Opname KP5</h3>
+          </div>
+
+          <div class="white-card">
+            <h4 class="card-section-title">Alur Kerja Aplikasi</h4>
+            <ol class="about-steps">
+              <li>Klik <strong>Mulai Stok Opname</strong> di menu utama atau tab <strong>Stok Opname</strong> di bawah.</li>
+              <li>Cari berdasarkan <strong>Kode Barang</strong> atau <strong>Nama Barang</strong> lalu pilih barang.</li>
+              <li>Masukkan jumlah fisik (<strong>Qty</strong>), keterangan opsional, dan foto dokumentasi.</li>
+              <li>Data tersimpan otomatis ke Supabase dan foto tersimpan ke Google Drive KP5.</li>
+              <li>Buka tab <strong>Report</strong> untuk melihat hasil, cetak laporan, atau download Excel (<code>No</code>, <code>Kode Barang</code>, <code>Nama Barang</code>, <code>Qty</code>).</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           BOTTOM NAVIGATION BAR (HOME, STOK OPNAME, REPORT, PENGATURAN)
+           ========================================================= -->
+      <nav class="bottom-nav hidden" id="bottom-nav" aria-label="Navigasi Utama">
+        <button type="button" class="bottom-nav-item active" data-tab="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/>
+          </svg>
+          <span>Home</span>
+        </button>
+
+        <button type="button" class="bottom-nav-item" data-tab="cari-barang">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/>
+            <line x1="8" y1="9" x2="8" y2="15"/>
+            <line x1="12" y1="9" x2="12" y2="15"/>
+            <line x1="16" y1="9" x2="16" y2="15"/>
+          </svg>
+          <span>Stok Opname</span>
+        </button>
+
+        <button type="button" class="bottom-nav-item" data-tab="hasil">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="8" y1="13" x2="16" y2="13"/>
+            <line x1="8" y1="17" x2="13" y2="17"/>
+          </svg>
+          <span>Report</span>
+        </button>
+
+        <button type="button" class="bottom-nav-item" data-tab="pengaturan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Pengaturan</span>
+        </button>
+      </nav>
+
+      <!-- =========================================================
+           DETAIL MODAL (LIHAT DETAIL BARIS + FOTO DRIVE)
+           ========================================================= -->
+      <div class="modal-backdrop hidden" id="detail-modal">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>Detail Stock Opname</h3>
+            <button type="button" class="modal-close" id="btn-close-modal">&times;</button>
+          </div>
+          <div class="modal-body" id="modal-detail-body"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn-outline-danger hidden" id="btn-modal-delete">Hapus Baris</button>
+            <button type="button" class="btn-primary-navy" id="btn-modal-ok">Tutup</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           POPUP VALIDASI BACKUP & RESET HASIL STOK OPNAME
+           ========================================================= -->
+      <div class="modal-backdrop hidden" id="reset-confirm-modal">
+        <div class="modal-card reset-modal-card">
+          <div class="reset-modal-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <h3 class="reset-modal-title">Backup &amp; Reset Data?</h3>
+          <p class="reset-modal-desc">
+            Data hasil stok opname akan <strong>otomatis diunduh ke Excel</strong> sebagai cadangan sebelum dibersihkan. Lanjutkan?
+          </p>
+          <div class="reset-modal-actions">
+            <button type="button" class="btn-outline-slate" id="btn-cancel-reset">Batal</button>
+            <button type="button" class="btn-danger-solid" id="btn-confirm-reset">Ya, Backup &amp; Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           POPUP KONFIRMASI HAPUS SATU BARIS DATA
+           ========================================================= -->
+      <div class="modal-backdrop hidden" id="delete-row-confirm-modal">
+        <div class="modal-card reset-modal-card">
+          <div class="reset-modal-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+          </div>
+          <h3 class="reset-modal-title">Hapus Baris Data?</h3>
+          <p class="reset-modal-desc" id="delete-row-desc">
+            Baris data ini akan dihapus permanen. Lanjutkan?
+          </p>
+          <div class="reset-modal-actions">
+            <button type="button" class="btn-outline-slate" id="btn-cancel-delete-row">Batal</button>
+            <button type="button" class="btn-danger-solid" id="btn-confirm-delete-row">Ya, Hapus</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           POPUP WAJIB GANTI NAMA DEFAULT OPERATOR SEBELUM INPUT
+           ========================================================= -->
+      <div class="modal-backdrop hidden" id="user-name-required-modal">
+        <div class="modal-card reset-modal-card">
+          <div class="reset-modal-icon user-req-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </div>
+          <h3 class="reset-modal-title">Isi Nama User Terlebih Dahulu</h3>
+          <p class="reset-modal-desc">
+            Ganti nama default <strong>Operator</strong> menjadi <strong>nama asli Anda</strong> di Pengaturan sebelum melakukan input Stock Opname.
+          </p>
+          <div class="reset-modal-actions">
+            <button type="button" class="btn-outline-slate" id="btn-cancel-user-required">Tutup</button>
+            <button type="button" class="btn-primary-navy" id="btn-go-pengaturan-nama">Buka Pengaturan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div class="toast-container" id="toast-container"></div>
+
+    </div>
   </div>
 
-  <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="toast hidden"></div>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="./js/config.js?v=1.4.0"></script>
+  <script src="./js/api.js?v=1.4.0"></script>
+  <script src="./js/app.js?v=1.4.0"></script>
 </body>
 </html>
