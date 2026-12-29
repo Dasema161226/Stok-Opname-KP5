@@ -2443,7 +2443,7 @@ html, body {
     overflow: visible !important;
     background: #FFFFFF !important;
   }
-  .app-bar, .sticky-footer, .bottom-nav, .report-actions-row, .search-bar-card, .toast-container, .modal-backdrop {
+  .app-bar, .sticky-footer, .bottom-nav, .report-actions-row, .search-bar-card, .toast-container, .modal-backdrop, .list-load-more-wrap, .results-load-more-row {
     display: none !important;
   }
   .report-fixed-top, .report-table-scroll, .screen-body, .results-table-card {
@@ -2492,4 +2492,36 @@ html, body {
   .results-table td {
     border-bottom: 1px solid #E2E8F0 !important;
   }
+}
+
+.list-load-more-wrap {
+  padding: 6px 0 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.results-load-more-row td {
+  padding: 10px 8px;
+  text-align: center;
+  background: #F8FAFC;
+}
+
+.btn-load-more-batch {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px dashed #93C5FD;
+  border-radius: 12px;
+  background: #EFF6FF;
+  color: var(--navy-800);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-load-more-batch:hover,
+.btn-load-more-batch:active {
+  background: #DBEAFE;
+  border-color: var(--blue-600);
 }

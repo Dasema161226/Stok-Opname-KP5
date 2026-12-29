@@ -1,18 +1,29 @@
 /**
- * Stock Opname Gudang - Main Frontend Controller
+ * Stok Opname KP5 - Main Frontend Controller
+ * Dioptimalkan untuk multi-user 15.000+ baris:
+ * - Cache IndexedDB berkapasitas besar (tidak mentok batas 5MB localStorage)
+ * - Penarikan bertahap 1.000 baris + delta sync hemat kuota
+ * - Render daftar bertahap agar ringan di HP
  */
 (function () {
+  const ITEMS_BATCH_SIZE = 60;
+  const RESULTS_BATCH_SIZE = 80;
+
   const state = {
     currentScreen: 'welcome',
     items: [],
     filteredItems: [],
+    renderedItemsCount: 0,
     selectedItem: null,
     results: [],
     filteredResults: [],
+    renderedResultsCount: 0,
     resultsSummary: { totalItem: 0, totalQty: 0 },
     pendingBackupItems: [],
     pendingPhoto: null, // { dataUrl, mimeType, sizeKb, name }
     isSaving: false,
+    isSyncingItems: false,
+    isSyncingResults: false,
     modalRowIndex: null,
     modalRowItem: null
   };
@@ -172,21 +183,114 @@
   const ITEMS_CACHE_KEY = 'so_kp5_cached_items_v1';
   const RESULTS_CACHE_KEY = 'so_kp5_cached_results_v1';
 
-  function readJsonCache(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) {
-      return fallback;
+  const CacheStore = (function () {
+    const DB_NAME = 'stok_opname_kp5_db';
+    const STORE_NAME = 'kv';
+    let dbPromise = null;
+
+    function openDb() {
+      if (typeof indexedDB === 'undefined') {
+        return Promise.reject(new Error('IndexedDB unavailable'));
+      }
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise(function (resolve, reject) {
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = function (ev) {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error || new Error('IndexedDB error')); };
+        } catch (err) {
+          reject(err);
+        }
+      });
+      return dbPromise;
     }
+
+    function readFallback(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function get(key, fallback) {
+      return openDb().then(function (db) {
+        return new Promise(function (resolve) {
+          try {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(key);
+            req.onsuccess = function () {
+              if (req.result !== undefined) {
+                resolve(req.result);
+              } else {
+                resolve(readFallback(key, fallback));
+              }
+            };
+            req.onerror = function () { resolve(readFallback(key, fallback)); };
+          } catch (e) {
+            resolve(readFallback(key, fallback));
+          }
+        });
+      }).catch(function () {
+        return readFallback(key, fallback);
+      });
+    }
+
+    function set(key, val) {
+      return openDb().then(function (db) {
+        return new Promise(function (resolve) {
+          try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(val, key);
+            tx.oncomplete = function () {
+              try { localStorage.removeItem(key); } catch (e) {}
+              resolve();
+            };
+            tx.onerror = function () { resolve(); };
+          } catch (e) {
+            resolve();
+          }
+        });
+      }).catch(function () {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          // Abaikan jika localStorage penuh
+        }
+      });
+    }
+
+    return { get: get, set: set };
+  })();
+
+  function getMaxId(list) {
+    let maxId = 0;
+    if (!Array.isArray(list)) return 0;
+    for (let i = 0; i < list.length; i++) {
+      const id = Number(list[i].id || list[i].rowIndex || 0);
+      if (id > maxId) maxId = id;
+    }
+    return maxId;
   }
 
-  function writeJsonCache(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-    } catch (e) {
-      // Abaikan jika storage penuh
-    }
+  function debounce(fn, waitMs) {
+    let timer = null;
+    return function () {
+      const ctx = this;
+      const args = arguments;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        timer = null;
+        fn.apply(ctx, args);
+      }, waitMs);
+    };
   }
 
   function getStoredUserName() {
@@ -354,35 +458,95 @@
   }
 
   /* =========================================================
-     STEP 1: CARI BARANG (INSTANT CACHE + BACKGROUND SYNC)
+     STEP 1: CARI BARANG (INDEXEDDB + DELTA SYNC + RENDER BERTAHAP)
      ========================================================= */
+  let itemsObserver = null;
+
+  function sortItemsList(list) {
+    return (list || []).slice().sort(function (a, b) {
+      const cmp = String(a.namaBarang || '').localeCompare(String(b.namaBarang || ''), 'id');
+      if (cmp !== 0) return cmp;
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+  }
+
+  function setItemsLoadingMessage(text) {
+    const listEl = $('items-list');
+    if (listEl && state.items.length === 0) {
+      listEl.innerHTML = '<div class="empty-state-box">' + escapeHtml(text) + '</div>';
+    }
+  }
+
   async function loadItemsFromServer(forceRefresh) {
     const listEl = $('items-list');
     if (state.items.length === 0) {
-      const cached = readJsonCache(ITEMS_CACHE_KEY, []);
-      if (cached.length > 0) {
+      const cached = await CacheStore.get(ITEMS_CACHE_KEY, []);
+      if (Array.isArray(cached) && cached.length > 0 && state.items.length === 0) {
         state.items = cached;
-        applyItemSearch();
-      } else {
-        listEl.innerHTML = '<div class="empty-state-box">Memuat daftar barang...</div>';
+        if (state.currentScreen === 'cari-barang') applyItemSearch();
+      } else if (state.currentScreen === 'cari-barang' && state.items.length === 0) {
+        setItemsLoadingMessage('Memuat daftar barang...');
       }
-    } else if (!forceRefresh) {
+    } else if (!forceRefresh && state.currentScreen === 'cari-barang') {
       applyItemSearch();
     }
 
+    if (state.isSyncingItems) return;
+    state.isSyncingItems = true;
+
     try {
-      const items = await window.StockApi.fetchItems();
-      const prevJson = JSON.stringify(state.items);
-      const nextJson = JSON.stringify(items);
-      if (prevJson !== nextJson || state.items.length === 0) {
-        state.items = items;
-        writeJsonCache(ITEMS_CACHE_KEY, items);
-        if (state.currentScreen === 'cari-barang') {
-          applyItemSearch();
+      const localCount = state.items.length;
+      const localMaxId = getMaxId(state.items);
+      const meta = await window.StockApi.fetchItemsSyncMeta();
+
+      if (!forceRefresh && localCount > 0 && meta.totalCount !== null && meta.totalCount === localCount && meta.latestId === localMaxId) {
+        return;
+      }
+
+      if (meta.totalCount === 0) {
+        if (localCount > 0) {
+          state.items = [];
+          await CacheStore.set(ITEMS_CACHE_KEY, []);
+        }
+        if (state.currentScreen === 'cari-barang') applyItemSearch();
+        return;
+      }
+
+      let nextItems = null;
+      if (!forceRefresh && localCount > 0 && meta.totalCount !== null && meta.totalCount > localCount && meta.latestId > localMaxId && (meta.totalCount - localCount) <= 1000) {
+        const delta = await window.StockApi.fetchItemsSince(localMaxId);
+        if (delta.length > 0) {
+          const seen = new Set();
+          state.items.forEach(function (it) { seen.add(Number(it.id || it.rowIndex)); });
+          const merged = state.items.slice();
+          delta.forEach(function (it) {
+            if (!seen.has(Number(it.id || it.rowIndex))) {
+              merged.push(it);
+              seen.add(Number(it.id || it.rowIndex));
+            }
+          });
+          if (merged.length === meta.totalCount) {
+            nextItems = sortItemsList(merged);
+          }
         }
       }
+
+      if (!nextItems) {
+        nextItems = await window.StockApi.fetchItems(function (loaded, total) {
+          if (state.currentScreen === 'cari-barang' && state.items.length === 0) {
+            const totalText = total ? (' / ' + Number(total).toLocaleString('id-ID')) : '';
+            setItemsLoadingMessage('Memuat daftar barang (' + Number(loaded).toLocaleString('id-ID') + totalText + ')...');
+          }
+        });
+      }
+
+      state.items = nextItems;
+      await CacheStore.set(ITEMS_CACHE_KEY, nextItems);
+      if (state.currentScreen === 'cari-barang') {
+        applyItemSearch();
+      }
     } catch (err) {
-      if (state.items.length === 0) {
+      if (state.items.length === 0 && state.currentScreen === 'cari-barang') {
         listEl.innerHTML = `
           <div class="empty-state-box">
             <strong>Gagal memuat daftar barang</strong>
@@ -390,6 +554,8 @@
           </div>
         `;
       }
+    } finally {
+      state.isSyncingItems = false;
     }
   }
 
@@ -397,22 +563,126 @@
     const q = ($('search-barang-input').value || '').trim().toLowerCase();
     $('clear-search-barang').classList.toggle('hidden', q.length === 0);
 
-    state.filteredItems = state.items.filter(function (it) {
-      return (
-        String(it.kodeBarang || '').toLowerCase().indexOf(q) > -1 ||
-        it.namaBarang.toLowerCase().indexOf(q) > -1 ||
-        it.satuan.toLowerCase().indexOf(q) > -1
-      );
-    });
+    if (!q) {
+      state.filteredItems = state.items;
+    } else {
+      state.filteredItems = state.items.filter(function (it) {
+        return (
+          String(it.kodeBarang || '').toLowerCase().indexOf(q) > -1 ||
+          String(it.namaBarang || '').toLowerCase().indexOf(q) > -1 ||
+          String(it.satuan || '').toLowerCase().indexOf(q) > -1
+        );
+      });
+    }
 
-    renderItemsList();
+    renderItemsList(true);
   }
 
-  function renderItemsList() {
+  function buildItemCardHtml(item) {
+    const isSelected = state.selectedItem && state.selectedItem.rowIndex === item.rowIndex && state.selectedItem.namaBarang === item.namaBarang;
+    const kodeText = String(item.kodeBarang || '').trim();
+    const satuanText = String(item.satuan || '').trim();
+    const metaParts = [];
+    if (satuanText) metaParts.push('Satuan: ' + satuanText);
+    if (item.qtySistem !== undefined && item.qtySistem !== null && Number(item.qtySistem) > 0) {
+      metaParts.push('Stok: ' + Number(item.qtySistem).toLocaleString('id-ID'));
+    }
+    const metaLine = metaParts.length > 0 ? metaParts.join(' • ') : 'Satuan: -';
+    return `
+      <div class="item-card ${isSelected ? 'selected' : ''}" data-row="${item.rowIndex}" data-nama="${escapeHtml(item.namaBarang)}">
+        <div class="item-thumb">${renderItemThumbHtml(item.linkGambar)}</div>
+        <div class="item-card-info">
+          ${kodeText ? `<div class="item-card-code">${escapeHtml(kodeText)}</div>` : ''}
+          <div class="item-card-name">${escapeHtml(item.namaBarang)}</div>
+          <div class="item-card-satuan">${escapeHtml(metaLine)}</div>
+        </div>
+        <div class="item-card-status">
+          ${isSelected ? '<span class="item-check-circle">&#10003;</span>' : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function updateItemCardSelectionUI(prevItem, nextItem) {
     const listEl = $('items-list');
-    $('items-count-badge').textContent = state.filteredItems.length + ' Barang';
+    function setCardSelected(item, selected) {
+      if (!item || !listEl) return;
+      const cards = listEl.querySelectorAll('.item-card[data-row="' + item.rowIndex + '"]');
+      cards.forEach(function (card) {
+        if (card.dataset.nama === item.namaBarang) {
+          card.classList.toggle('selected', selected);
+          const statusEl = card.querySelector('.item-card-status');
+          if (statusEl) {
+            statusEl.innerHTML = selected ? '<span class="item-check-circle">&#10003;</span>' : '';
+          }
+        }
+      });
+    }
+    if (prevItem) setCardSelected(prevItem, false);
+    if (nextItem) setCardSelected(nextItem, true);
+  }
+
+  function disconnectItemsObserver() {
+    if (itemsObserver) {
+      itemsObserver.disconnect();
+      itemsObserver = null;
+    }
+  }
+
+  function appendNextItemsBatch() {
+    const listEl = $('items-list');
+    if (!listEl) return;
+    const oldFooter = $('items-load-more-wrap');
+    if (oldFooter) oldFooter.remove();
+    disconnectItemsObserver();
+
+    const start = state.renderedItemsCount;
+    const total = state.filteredItems.length;
+    if (start >= total) return;
+
+    const end = Math.min(start + ITEMS_BATCH_SIZE, total);
+    let html = '';
+    for (let i = start; i < end; i++) {
+      html += buildItemCardHtml(state.filteredItems[i]);
+    }
+    listEl.insertAdjacentHTML('beforeend', html);
+    state.renderedItemsCount = end;
+
+    if (end < total) {
+      const remaining = total - end;
+      const nextBatch = Math.min(ITEMS_BATCH_SIZE, remaining);
+      listEl.insertAdjacentHTML(
+        'beforeend',
+        '<div class="list-load-more-wrap" id="items-load-more-wrap">' +
+          '<button type="button" class="btn-load-more-batch" id="btn-load-more-items">' +
+            'Tampilkan ' + nextBatch + ' barang lagi (' + remaining.toLocaleString('id-ID') + ' tersisa)' +
+          '</button>' +
+        '</div>'
+      );
+      const wrap = $('items-load-more-wrap');
+      const btn = $('btn-load-more-items');
+      if (btn) {
+        btn.addEventListener('click', appendNextItemsBatch);
+      }
+      if (wrap && typeof IntersectionObserver === 'function') {
+        const scrollRoot = listEl.closest('.cari-list-body');
+        itemsObserver = new IntersectionObserver(function (entries) {
+          if (entries.some(function (en) { return en.isIntersecting; })) {
+            appendNextItemsBatch();
+          }
+        }, { root: scrollRoot || null, rootMargin: '180px' });
+        itemsObserver.observe(wrap);
+      }
+    }
+  }
+
+  function renderItemsList(reset) {
+    const listEl = $('items-list');
+    $('items-count-badge').textContent = state.filteredItems.length.toLocaleString('id-ID') + ' Barang';
 
     if (state.filteredItems.length === 0) {
+      disconnectItemsObserver();
+      state.renderedItemsCount = 0;
       listEl.innerHTML = `
         <div class="empty-state-box">
           <strong>Belum ada barang ditemukan</strong>
@@ -423,31 +693,15 @@
       return;
     }
 
-    listEl.innerHTML = state.filteredItems.map(function (item) {
-      const isSelected = state.selectedItem && state.selectedItem.rowIndex === item.rowIndex && state.selectedItem.namaBarang === item.namaBarang;
-      const kodeText = String(item.kodeBarang || '').trim();
-      const satuanText = String(item.satuan || '').trim();
-      const metaParts = [];
-      if (satuanText) metaParts.push('Satuan: ' + satuanText);
-      if (item.qtySistem !== undefined && item.qtySistem !== null && Number(item.qtySistem) > 0) {
-        metaParts.push('Stok: ' + Number(item.qtySistem).toLocaleString('id-ID'));
-      }
-      const metaLine = metaParts.length > 0 ? metaParts.join(' • ') : 'Satuan: -';
-      return `
-        <div class="item-card ${isSelected ? 'selected' : ''}" data-row="${item.rowIndex}" data-nama="${escapeHtml(item.namaBarang)}">
-          <div class="item-thumb">${renderItemThumbHtml(item.linkGambar)}</div>
-          <div class="item-card-info">
-            ${kodeText ? `<div class="item-card-code">${escapeHtml(kodeText)}</div>` : ''}
-            <div class="item-card-name">${escapeHtml(item.namaBarang)}</div>
-            <div class="item-card-satuan">${escapeHtml(metaLine)}</div>
-          </div>
-          <div class="item-card-status">
-            ${isSelected ? '<span class="item-check-circle">&#10003;</span>' : ''}
-          </div>
-        </div>
-      `;
-    }).join('');
+    if (reset !== false) {
+      disconnectItemsObserver();
+      listEl.innerHTML = '';
+      state.renderedItemsCount = 0;
+      const scrollBody = listEl.closest('.cari-list-body');
+      if (scrollBody) scrollBody.scrollTop = 0;
+    }
 
+    appendNextItemsBatch();
     $('btn-pilih-barang').disabled = !state.selectedItem;
   }
 
@@ -587,7 +841,7 @@
         state.results.unshift(saved);
         state.resultsSummary.totalItem = state.results.length;
         state.resultsSummary.totalQty = Number(state.resultsSummary.totalQty || 0) + Number(saved.qty || 0);
-        writeJsonCache(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
+        CacheStore.set(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
       }
 
       // Morph dari spinner ke lingkaran hijau ceklis
@@ -611,8 +865,10 @@
   }
 
   /* =========================================================
-     SCREEN 7: REPORT / HASIL STOCK OPNAME & EKSPOR EXCEL
+     SCREEN 7: REPORT / HASIL STOK OPNAME (DELTA SYNC + RENDER BERTAHAP)
      ========================================================= */
+  let resultsObserver = null;
+
   function sortResultsNewestFirst(list) {
     return (list || []).slice().sort(function (a, b) {
       const idDiff = Number(b.id || b.rowIndex || 0) - Number(a.id || a.rowIndex || 0);
@@ -621,94 +877,272 @@
     });
   }
 
+  function computeResultsSummary(list) {
+    let totalQty = 0;
+    for (let i = 0; i < list.length; i++) {
+      const q = Number(list[i].qty || 0);
+      if (!isNaN(q)) totalQty += q;
+    }
+    return { totalItem: list.length, totalQty: totalQty };
+  }
+
   function applyResultsHeaderSummary() {
-    $('hasil-total-item').textContent = state.resultsSummary.totalItem + ' Barang';
+    $('hasil-total-item').textContent = Number(state.resultsSummary.totalItem || 0).toLocaleString('id-ID') + ' Barang';
     $('hasil-total-qty').textContent = Number(state.resultsSummary.totalQty || 0).toLocaleString('id-ID') + ' Unit';
+  }
+
+  function setResultsLoadingMessage(text) {
+    const tbody = $('results-tbody');
+    if (tbody && state.results.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">' + escapeHtml(text) + '</td></tr>';
+    }
+  }
+
+  function patchRecentPhotos(recentPhotos) {
+    if (!Array.isArray(recentPhotos) || recentPhotos.length === 0 || state.results.length === 0) {
+      return false;
+    }
+    const photoMap = new Map();
+    for (let i = 0; i < recentPhotos.length; i++) {
+      photoMap.set(Number(recentPhotos[i].id), String(recentPhotos[i].linkFoto || ''));
+    }
+    let changed = false;
+    const limit = Math.min(state.results.length, 40);
+    for (let i = 0; i < limit; i++) {
+      const row = state.results[i];
+      const rid = Number(row.id || row.rowIndex);
+      if (photoMap.has(rid)) {
+        const nextFoto = photoMap.get(rid);
+        if (String(row.linkFoto || '') !== nextFoto) {
+          row.linkFoto = nextFoto;
+          changed = true;
+        }
+      }
+    }
+    return changed;
   }
 
   async function loadResultsFromServer(silent) {
     const tbody = $('results-tbody');
-    const cached = readJsonCache(RESULTS_CACHE_KEY, null);
-
-    if (!silent) {
-      if (state.results.length === 0 && cached && Array.isArray(cached.items)) {
+    if (state.results.length === 0) {
+      const cached = await CacheStore.get(RESULTS_CACHE_KEY, null);
+      if (cached && Array.isArray(cached.items) && state.results.length === 0) {
         state.results = sortResultsNewestFirst(cached.items);
-        state.resultsSummary = cached.summary || { totalItem: 0, totalQty: 0 };
-        applyResultsHeaderSummary();
-        applyResultsSearch();
-      } else if (state.results.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">Memuat hasil Stock Opname...</td></tr>';
-      } else {
-        state.results = sortResultsNewestFirst(state.results);
-        applyResultsHeaderSummary();
-        applyResultsSearch();
+        state.resultsSummary = cached.summary || computeResultsSummary(state.results);
+        if (!silent) {
+          applyResultsHeaderSummary();
+          applyResultsSearch();
+        }
+      } else if (!silent && state.results.length === 0) {
+        setResultsLoadingMessage('Memuat hasil Stok Opname...');
       }
+    } else if (!silent) {
+      state.results = sortResultsNewestFirst(state.results);
+      applyResultsHeaderSummary();
+      applyResultsSearch();
     }
 
-    try {
-      const res = await window.StockApi.fetchResults();
-      const sortedItems = sortResultsNewestFirst(res.items || []);
-      const prevJson = JSON.stringify(state.results);
-      const nextJson = JSON.stringify(sortedItems);
-      if (prevJson !== nextJson || !silent) {
-        state.results = sortedItems;
-        state.resultsSummary = res.summary || { totalItem: 0, totalQty: 0 };
-        writeJsonCache(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
+    if (state.isSyncingResults) return;
+    state.isSyncingResults = true;
 
-        applyResultsHeaderSummary();
-        applyResultsSearch();
+    try {
+      const localCount = state.results.length;
+      const localMaxId = getMaxId(state.results);
+      const meta = await window.StockApi.fetchResultsSyncMeta();
+
+      // 1. Jika di server kosong (0 baris), langsung kosongkan cache tanpa tarik data
+      if (meta.totalCount === 0) {
+        if (localCount > 0 || !silent) {
+          state.results = [];
+          state.resultsSummary = { totalItem: 0, totalQty: 0 };
+          await CacheStore.set(RESULTS_CACHE_KEY, { items: [], summary: state.resultsSummary });
+          applyResultsHeaderSummary();
+          applyResultsSearch();
+        }
+        return;
       }
+
+      // 2. Jika jumlah baris & ID terbaru sama persis -> hemat kuota, cek perubahan foto terbaru saja
+      if (localCount > 0 && meta.totalCount !== null && meta.totalCount === localCount && meta.latestId === localMaxId) {
+        const photoUpdated = patchRecentPhotos(meta.recentPhotos);
+        if (photoUpdated) {
+          await CacheStore.set(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
+          if (state.currentScreen === 'hasil') {
+            applyResultsSearch();
+          }
+        }
+        return;
+      }
+
+      // 3. Jika hanya ada tambahan baris baru -> tarik delta (id > localMaxId) saja
+      if (localCount > 0 && meta.totalCount !== null && meta.totalCount > localCount && meta.latestId > localMaxId) {
+        const deltaRows = await window.StockApi.fetchResultsSince(localMaxId);
+        const seen = new Set();
+        for (let i = 0; i < state.results.length; i++) {
+          seen.add(Number(state.results[i].id || state.results[i].rowIndex));
+        }
+        const uniqueDelta = deltaRows.filter(function (row) {
+          return !seen.has(Number(row.id || row.rowIndex));
+        });
+        const merged = sortResultsNewestFirst(uniqueDelta.concat(state.results));
+        if (merged.length === meta.totalCount) {
+          state.results = merged;
+          patchRecentPhotos(meta.recentPhotos);
+          state.resultsSummary = computeResultsSummary(merged);
+          await CacheStore.set(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
+          applyResultsHeaderSummary();
+          applyResultsSearch();
+          return;
+        }
+      }
+
+      // 4. Penarikan penuh bertahap 1.000 baris/batch (awal buka, ada penghapusan, atau reset)
+      const res = await window.StockApi.fetchResults(function (loaded, total) {
+        if (!silent && state.results.length === 0) {
+          const totalText = total ? (' / ' + Number(total).toLocaleString('id-ID')) : '';
+          setResultsLoadingMessage('Memuat hasil (' + Number(loaded).toLocaleString('id-ID') + totalText + ')...');
+        }
+      });
+      const sortedItems = sortResultsNewestFirst(res.items || []);
+      state.results = sortedItems;
+      state.resultsSummary = res.summary || computeResultsSummary(sortedItems);
+      await CacheStore.set(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
+
+      applyResultsHeaderSummary();
+      applyResultsSearch();
     } catch (err) {
       if (state.results.length === 0 && !silent) {
         tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#DC2626;">Gagal memuat hasil: ${escapeHtml(err.message)}</td></tr>`;
       }
+    } finally {
+      state.isSyncingResults = false;
     }
   }
 
   function applyResultsSearch() {
     const q = ($('search-hasil-input').value || '').trim().toLowerCase();
-    state.filteredResults = state.results.filter(function (row) {
-      return (
-        String(row.no || '').toLowerCase().indexOf(q) > -1 ||
-        String(row.kodeBarang || '').toLowerCase().indexOf(q) > -1 ||
-        String(row.namaBarang || '').toLowerCase().indexOf(q) > -1 ||
-        String(row.tanggalInput || '').toLowerCase().indexOf(q) > -1 ||
-        String(row.inputBy || '').toLowerCase().indexOf(q) > -1
-      );
-    });
-    renderResultsTable();
+    if (!q) {
+      state.filteredResults = state.results;
+    } else {
+      state.filteredResults = state.results.filter(function (row) {
+        return (
+          String(row.no || '').toLowerCase().indexOf(q) > -1 ||
+          String(row.kodeBarang || '').toLowerCase().indexOf(q) > -1 ||
+          String(row.namaBarang || '').toLowerCase().indexOf(q) > -1 ||
+          String(row.tanggalInput || '').toLowerCase().indexOf(q) > -1 ||
+          String(row.inputBy || '').toLowerCase().indexOf(q) > -1
+        );
+      });
+    }
+    renderResultsTable(true);
   }
 
-  function renderResultsTable() {
+  function buildResultRowHtml(row, idx) {
+    const hasPhoto = Boolean(row.linkFoto);
+    const shortDate = String(row.tanggalInput || '').split(' ')[0] || '-';
+    const inputByText = String(row.inputBy || '').trim() || '-';
+    const kodeText = String(row.kodeBarang || '').trim();
+    return `
+      <tr data-idx="${idx}">
+        <td class="col-no">${escapeHtml(row.no)}</td>
+        <td class="col-tgl">${escapeHtml(shortDate)}</td>
+        <td>
+          <div class="nama-cell-wrap">
+            <div class="nama-cell-text">
+              ${kodeText ? `<span class="kode-mini-badge">${escapeHtml(kodeText)}</span>` : ''}
+              <span>${escapeHtml(row.namaBarang)}</span>
+            </div>
+            ${hasPhoto ? '<span class="foto-mini-badge" title="Ada Lampiran Foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>' : ''}
+          </div>
+        </td>
+        <td class="col-qty">${Number(row.qty || 0).toLocaleString('id-ID')}</td>
+        <td class="col-input">${escapeHtml(inputByText)}</td>
+      </tr>
+    `;
+  }
+
+  function disconnectResultsObserver() {
+    if (resultsObserver) {
+      resultsObserver.disconnect();
+      resultsObserver = null;
+    }
+  }
+
+  function appendNextResultsBatch(customLimit) {
+    const tbody = $('results-tbody');
+    if (!tbody) return;
+    const oldRow = $('results-load-more-row');
+    if (oldRow) oldRow.remove();
+    disconnectResultsObserver();
+
+    const start = state.renderedResultsCount;
+    const total = state.filteredResults.length;
+    if (start >= total) return;
+
+    const batchSize = customLimit || RESULTS_BATCH_SIZE;
+    const end = Math.min(start + batchSize, total);
+    let html = '';
+    for (let i = start; i < end; i++) {
+      html += buildResultRowHtml(state.filteredResults[i], i);
+    }
+    tbody.insertAdjacentHTML('beforeend', html);
+    state.renderedResultsCount = end;
+
+    if (end < total) {
+      const remaining = total - end;
+      const nextBatch = Math.min(RESULTS_BATCH_SIZE, remaining);
+      tbody.insertAdjacentHTML(
+        'beforeend',
+        '<tr class="results-load-more-row" id="results-load-more-row">' +
+          '<td colspan="5">' +
+            '<button type="button" class="btn-load-more-batch" id="btn-load-more-results">' +
+              'Tampilkan ' + nextBatch + ' baris lagi (' + remaining.toLocaleString('id-ID') + ' tersisa)' +
+            '</button>' +
+          '</td>' +
+        '</tr>'
+      );
+      const sentinelRow = $('results-load-more-row');
+      if (sentinelRow && typeof IntersectionObserver === 'function') {
+        const scrollRoot = tbody.closest('.results-table-card');
+        resultsObserver = new IntersectionObserver(function (entries) {
+          if (entries.some(function (en) { return en.isIntersecting; })) {
+            appendNextResultsBatch();
+          }
+        }, { root: scrollRoot || null, rootMargin: '220px' });
+        resultsObserver.observe(sentinelRow);
+      }
+    }
+  }
+
+  function renderResultsTable(reset) {
     const tbody = $('results-tbody');
     if (state.filteredResults.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:26px;color:#64748B;">Belum ada data hasil Stock Opname.</td></tr>';
+      disconnectResultsObserver();
+      state.renderedResultsCount = 0;
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:26px;color:#64748B;">Belum ada data hasil Stok Opname.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = state.filteredResults.map(function (row, idx) {
-      const hasPhoto = Boolean(row.linkFoto);
-      const shortDate = String(row.tanggalInput || '').split(' ')[0] || '-';
-      const inputByText = String(row.inputBy || '').trim() || '-';
-      const kodeText = String(row.kodeBarang || '').trim();
-      return `
-        <tr data-idx="${idx}">
-          <td class="col-no">${escapeHtml(row.no)}</td>
-          <td class="col-tgl">${escapeHtml(shortDate)}</td>
-          <td>
-            <div class="nama-cell-wrap">
-              <div class="nama-cell-text">
-                ${kodeText ? `<span class="kode-mini-badge">${escapeHtml(kodeText)}</span>` : ''}
-                <span>${escapeHtml(row.namaBarang)}</span>
-              </div>
-              ${hasPhoto ? '<span class="foto-mini-badge" title="Ada Lampiran Foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>' : ''}
-            </div>
-          </td>
-          <td class="col-qty">${Number(row.qty || 0).toLocaleString('id-ID')}</td>
-          <td class="col-input">${escapeHtml(inputByText)}</td>
-        </tr>
-      `;
-    }).join('');
+    if (reset !== false) {
+      disconnectResultsObserver();
+      tbody.innerHTML = '';
+      state.renderedResultsCount = 0;
+      const scrollCard = tbody.closest('.results-table-card');
+      if (scrollCard) scrollCard.scrollTop = 0;
+    }
+
+    appendNextResultsBatch();
+  }
+
+  function ensureResultsRenderedForPrint() {
+    const maxPrintRows = 2000;
+    const targetCount = Math.min(state.filteredResults.length, maxPrintRows);
+    if (state.renderedResultsCount < targetCount) {
+      appendNextResultsBatch(targetCount - state.renderedResultsCount);
+    }
+    if (state.filteredResults.length > maxPrintRows) {
+      showToast('Menampilkan 2.000 baris terbaru untuk cetak (gunakan Download Excel untuk semua data).', '');
+    }
   }
 
   function openResultDetailModal(row) {
@@ -771,7 +1205,7 @@
       state.results = state.results.filter(function (r) { return Number(r.rowIndex) !== Number(rowIndex); });
       state.resultsSummary.totalItem = state.results.length;
       state.resultsSummary.totalQty = state.results.reduce(function (acc, r) { return acc + Number(r.qty || 0); }, 0);
-      writeJsonCache(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
+      await CacheStore.set(RESULTS_CACHE_KEY, { items: state.results, summary: state.resultsSummary });
       closeDeleteRowModal();
       closeDetailModal();
       showToast('Baris data berhasil dihapus.', 'success');
@@ -985,7 +1419,7 @@
       state.filteredResults = [];
       state.pendingBackupItems = [];
       state.resultsSummary = { totalItem: 0, totalQty: 0 };
-      writeJsonCache(RESULTS_CACHE_KEY, { items: [], summary: state.resultsSummary });
+      await CacheStore.set(RESULTS_CACHE_KEY, { items: [], summary: state.resultsSummary });
 
       closeResetConfirmModal();
       showToast(
@@ -1057,12 +1491,13 @@
         return;
       }
 
+      const prevSelected = state.selectedItem;
       state.selectedItem = found;
-      renderItemsList();
+      updateItemCardSelectionUI(prevSelected, found);
       $('btn-pilih-barang').disabled = false;
     });
 
-    $('search-barang-input').addEventListener('input', applyItemSearch);
+    $('search-barang-input').addEventListener('input', debounce(applyItemSearch, 120));
     $('clear-search-barang').addEventListener('click', function () {
       $('search-barang-input').value = '';
       applyItemSearch();
@@ -1071,6 +1506,10 @@
 
     // Event delegation untuk tabel hasil Report
     $('results-tbody').addEventListener('click', function (e) {
+      if (e.target.closest('#results-load-more-row')) {
+        appendNextResultsBatch();
+        return;
+      }
       const tr = e.target.closest('tr[data-idx]');
       if (!tr) return;
       const idx = Number(tr.dataset.idx);
@@ -1123,9 +1562,10 @@
     $('input-qty-form').addEventListener('submit', handleSaveOpname);
 
     // Screen 7: Report / Hasil Stock Opname
-    $('search-hasil-input').addEventListener('input', applyResultsSearch);
+    $('search-hasil-input').addEventListener('input', debounce(applyResultsSearch, 120));
     $('btn-download-excel').addEventListener('click', exportResultsToExcel);
     $('btn-cetak-hasil').addEventListener('click', function () {
+      ensureResultsRenderedForPrint();
       $('print-timestamp').textContent = 'Dicetak pada: ' + new Date().toLocaleString('id-ID');
       if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
         window.AndroidBridge.printPage();
@@ -1259,10 +1699,8 @@
         $('add-link-gambar').value = '';
         if (added && added.data) {
           state.items.push(added.data);
-          state.items.sort(function (a, b) {
-            return a.namaBarang.localeCompare(b.namaBarang);
-          });
-          writeJsonCache(ITEMS_CACHE_KEY, state.items);
+          state.items = sortItemsList(state.items);
+          await CacheStore.set(ITEMS_CACHE_KEY, state.items);
         } else {
           state.items = [];
         }
@@ -1455,15 +1893,10 @@
     applyUserNameToUI();
     initServiceWorkerAndAutoUpdate();
 
-    // Preload daftar barang di latar belakang agar menu Stok Opname langsung siap
+    // Preload daftar barang di latar belakang secara hemat kuota (cek meta dulu)
     setTimeout(function () {
-      if (navigator.onLine && state.items.length === 0) {
-        window.StockApi.fetchItems().then(function (items) {
-          if (Array.isArray(items) && items.length > 0) {
-            state.items = items;
-            writeJsonCache(ITEMS_CACHE_KEY, items);
-          }
-        }).catch(function () {});
+      if (navigator.onLine) {
+        loadItemsFromServer();
       }
     }, 600);
 

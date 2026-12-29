@@ -1,9 +1,12 @@
 /**
  * API Client Hybrid Stok Opname KP5:
  * - Supabase REST API untuk seluruh data teks (kode_nama_barang & hasil_stok_opname_kp5)
+ *   menggunakan keyset/cursor pagination 1.000 baris per batch + delta sync hemat kuota.
  * - Google Apps Script untuk unggah foto dokumentasi ke Google Drive ("Dokumentasi Stok Opname KP5")
  */
 (function (global) {
+  const PAGE_SIZE = 1000;
+
   function getSupabaseBase() {
     return String(global.APP_CONFIG.SUPABASE_URL || '').replace(/\/+$/, '') + '/rest/v1';
   }
@@ -25,6 +28,16 @@
       p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' +
       p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
     );
+  }
+
+  function parseContentRangeTotal(contentRange) {
+    if (!contentRange) return null;
+    const slashIdx = String(contentRange).lastIndexOf('/');
+    if (slashIdx === -1) return null;
+    const totalPart = String(contentRange).slice(slashIdx + 1).trim();
+    if (!totalPart || totalPart === '*') return null;
+    const total = Number(totalPart);
+    return isFinite(total) && total >= 0 ? total : null;
   }
 
   async function sbRequest(path, options) {
@@ -53,9 +66,17 @@
       throw new Error(msg);
     }
 
-    if (res.status === 204) return null;
-    const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    let data = null;
+    if (res.status !== 204) {
+      const text = await res.text();
+      data = text ? JSON.parse(text) : null;
+    }
+
+    if (options.withMeta) {
+      const totalCount = parseContentRangeTotal(res.headers.get('Content-Range'));
+      return { data: data, totalCount: totalCount };
+    }
+    return data;
   }
 
   async function uploadPhotoToDrive(payload) {
@@ -97,64 +118,184 @@
     return json.data || {};
   }
 
-  async function sbFetchAll(basePath) {
-    const pageSize = 1000;
+  /**
+   * Penarikan bertahap berbasis keyset/cursor (id > cursor atau id < cursor),
+   * masing-masing batch 1.000 baris agar aman sampai 15.000+ baris tanpa duplikasi/geser offset.
+   */
+  async function sbFetchByCursor(basePath, options) {
+    options = options || {};
+    const pageSize = options.pageSize || PAGE_SIZE;
+    const direction = options.direction === 'asc' ? 'asc' : 'desc';
+    const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+    let cursorId = (options.startAfterId !== undefined && options.startAfterId !== null)
+      ? Number(options.startAfterId)
+      : null;
+    let totalCount = null;
     let allRows = [];
-    let offset = 0;
+    let isFirstPage = true;
+    let page = 0;
 
-    while (true) {
+    while (page < 250) {
+      page += 1;
       const sep = basePath.indexOf('?') > -1 ? '&' : '?';
-      const pagedPath = basePath + sep + 'limit=' + pageSize + '&offset=' + offset;
-      const rows = await sbRequest(pagedPath);
-      if (!Array.isArray(rows) || rows.length === 0) break;
-      allRows = allRows.concat(rows);
+      let pagedPath = basePath + sep + 'order=id.' + direction + '&limit=' + pageSize;
+      if (cursorId !== null) {
+        const op = direction === 'asc' ? 'gt' : 'lt';
+        pagedPath += '&id=' + op + '.' + encodeURIComponent(cursorId);
+      }
+
+      const reqOpts = isFirstPage
+        ? { headers: { 'Prefer': 'count=exact' }, withMeta: true }
+        : {};
+      const res = await sbRequest(pagedPath, reqOpts);
+      const rows = isFirstPage ? res.data : res;
+      if (isFirstPage && res.totalCount !== null) {
+        totalCount = res.totalCount;
+      }
+      isFirstPage = false;
+
+      if (!Array.isArray(rows) || rows.length === 0) {
+        if (onProgress) onProgress(allRows.length, totalCount);
+        break;
+      }
+
+      for (let i = 0; i < rows.length; i++) {
+        allRows.push(rows[i]);
+      }
+
+      cursorId = Number(rows[rows.length - 1].id);
+      if (onProgress) {
+        onProgress(allRows.length, totalCount);
+      }
+
       if (rows.length < pageSize) break;
-      offset += pageSize;
     }
 
-    return allRows;
+    return { rows: allRows, totalCount: totalCount };
   }
 
-  async function fetchItems() {
-    const rows = await sbFetchAll(
-      '/kode_nama_barang?select=id,kode_barang,nama_barang,qty,satuan,link_gambar&order=nama_barang.asc,id.asc'
-    );
-    return rows.map(function (row) {
-      const qtySistem = Number(row.qty || 0);
-      return {
-        rowIndex: row.id,
-        id: row.id,
-        kodeBarang: String(row.kode_barang || '').trim(),
-        namaBarang: row.nama_barang,
-        qtySistem: isNaN(qtySistem) ? 0 : qtySistem,
-        satuan: row.satuan || '',
-        linkGambar: row.link_gambar || ''
-      };
+  function mapItemRow(row) {
+    const qtySistem = Number(row.qty || 0);
+    return {
+      rowIndex: row.id,
+      id: row.id,
+      kodeBarang: String(row.kode_barang || '').trim(),
+      namaBarang: row.nama_barang,
+      qtySistem: isNaN(qtySistem) ? 0 : qtySistem,
+      satuan: row.satuan || '',
+      linkGambar: row.link_gambar || ''
+    };
+  }
+
+  function mapResultRow(row) {
+    const qty = Number(row.qty || 0);
+    return {
+      rowIndex: row.id,
+      id: row.id,
+      tanggalInput: formatTimestampLocal(row.tanggal_input),
+      no: row.no,
+      kodeBarang: String(row.kode_barang || '').trim(),
+      namaBarang: row.nama_barang,
+      qty: isNaN(qty) ? 0 : qty,
+      satuan: row.satuan || '',
+      keterangan: row.keterangan || '',
+      linkFoto: row.link_foto || '',
+      inputBy: row.diinput_oleh || ''
+    };
+  }
+
+  function sortItemsByName(items) {
+    items.sort(function (a, b) {
+      const cmp = String(a.namaBarang || '').localeCompare(String(b.namaBarang || ''), 'id');
+      if (cmp !== 0) return cmp;
+      return Number(a.id || 0) - Number(b.id || 0);
     });
+    return items;
   }
 
-  async function fetchResults() {
-    const rows = await sbFetchAll(
-      '/hasil_stok_opname_kp5?select=id,no,tanggal_input,kode_barang,nama_barang,qty,satuan,keterangan,link_foto,diinput_oleh&order=id.desc'
+  /**
+   * Cek ringan (~200 byte) untuk mengetahui apakah master barang ada perubahan di server.
+   */
+  async function fetchItemsSyncMeta() {
+    const res = await sbRequest('/kode_nama_barang?select=id&order=id.desc&limit=1', {
+      headers: { 'Prefer': 'count=exact' },
+      withMeta: true
+    });
+    const rows = Array.isArray(res.data) ? res.data : [];
+    return {
+      totalCount: res.totalCount,
+      latestId: rows.length > 0 ? Number(rows[0].id || 0) : 0
+    };
+  }
+
+  async function fetchItemsSince(sinceId, onProgress) {
+    const fetched = await sbFetchByCursor(
+      '/kode_nama_barang?select=id,kode_barang,nama_barang,qty,satuan,link_gambar',
+      {
+        direction: 'asc',
+        startAfterId: Number(sinceId || 0),
+        onProgress: onProgress
+      }
+    );
+    return fetched.rows.map(mapItemRow);
+  }
+
+  async function fetchItems(onProgress) {
+    const fetched = await sbFetchByCursor(
+      '/kode_nama_barang?select=id,kode_barang,nama_barang,qty,satuan,link_gambar',
+      {
+        direction: 'asc',
+        onProgress: onProgress
+      }
+    );
+    return sortItemsByName(fetched.rows.map(mapItemRow));
+  }
+
+  /**
+   * Cek ringan (~500 byte) untuk sinkronisasi Report hemat kuota:
+   * mengembalikan total baris, ID terbaru, dan 10 status link_foto terbaru.
+   */
+  async function fetchResultsSyncMeta() {
+    const res = await sbRequest('/hasil_stok_opname_kp5?select=id,link_foto&order=id.desc&limit=10', {
+      headers: { 'Prefer': 'count=exact' },
+      withMeta: true
+    });
+    const rows = Array.isArray(res.data) ? res.data : [];
+    return {
+      totalCount: res.totalCount,
+      latestId: rows.length > 0 ? Number(rows[0].id || 0) : 0,
+      recentPhotos: rows.map(function (r) {
+        return { id: Number(r.id), linkFoto: String(r.link_foto || '') };
+      })
+    };
+  }
+
+  async function fetchResultsSince(sinceId, onProgress) {
+    const fetched = await sbFetchByCursor(
+      '/hasil_stok_opname_kp5?select=id,no,tanggal_input,kode_barang,nama_barang,qty,satuan,keterangan,link_foto,diinput_oleh',
+      {
+        direction: 'asc',
+        startAfterId: Number(sinceId || 0),
+        onProgress: onProgress
+      }
+    );
+    return fetched.rows.map(mapResultRow).reverse();
+  }
+
+  async function fetchResults(onProgress) {
+    const fetched = await sbFetchByCursor(
+      '/hasil_stok_opname_kp5?select=id,no,tanggal_input,kode_barang,nama_barang,qty,satuan,keterangan,link_foto,diinput_oleh',
+      {
+        direction: 'desc',
+        onProgress: onProgress
+      }
     );
 
     let totalQty = 0;
-    const items = rows.map(function (row) {
-      const qty = Number(row.qty || 0);
-      totalQty += isNaN(qty) ? 0 : qty;
-      return {
-        rowIndex: row.id,
-        id: row.id,
-        tanggalInput: formatTimestampLocal(row.tanggal_input),
-        no: row.no,
-        kodeBarang: String(row.kode_barang || '').trim(),
-        namaBarang: row.nama_barang,
-        qty: isNaN(qty) ? 0 : qty,
-        satuan: row.satuan || '',
-        keterangan: row.keterangan || '',
-        linkFoto: row.link_foto || '',
-        inputBy: row.diinput_oleh || ''
-      };
+    const items = fetched.rows.map(function (row) {
+      const item = mapResultRow(row);
+      totalQty += item.qty;
+      return item;
     });
 
     return {
@@ -259,18 +400,9 @@
     });
 
     const row = Array.isArray(inserted) ? inserted[0] : inserted;
-    const qtySistem = Number(row.qty || 0);
     return {
       success: true,
-      data: {
-        rowIndex: row.id,
-        id: row.id,
-        kodeBarang: row.kode_barang || '',
-        namaBarang: row.nama_barang,
-        qtySistem: isNaN(qtySistem) ? 0 : qtySistem,
-        satuan: row.satuan || '',
-        linkGambar: row.link_gambar || ''
-      }
+      data: mapItemRow(row)
     };
   }
 
@@ -381,7 +513,11 @@
 
   global.StockApi = {
     getGasUrl: getGasUrl,
+    fetchItemsSyncMeta: fetchItemsSyncMeta,
+    fetchItemsSince: fetchItemsSince,
     fetchItems: fetchItems,
+    fetchResultsSyncMeta: fetchResultsSyncMeta,
+    fetchResultsSince: fetchResultsSince,
     fetchResults: fetchResults,
     saveOpname: saveOpname,
     addItem: addItem,
